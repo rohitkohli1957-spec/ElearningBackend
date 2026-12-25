@@ -1,6 +1,7 @@
 # Learnerly Backend agent instructions
 
-Use the centralized `learnerly-engineering-skills` submodule at `.agents/skills`.
+Use the centralized submodules: skills at `.agents/skills`, agents at `.codex/agents`,
+and shared context at `.learnerly/context`.
 
 - Architecture changes: `software-architect`
 - PostgreSQL changes: `postgresql`

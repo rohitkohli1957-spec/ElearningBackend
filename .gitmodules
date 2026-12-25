@@ -1,3 +1,9 @@
+[submodule ".codex/agents"]
+	path = .codex/agents
+	url = file:///home/pratik/Documents/Elearning/learnerly-engineering-agents
+[submodule ".learnerly/context"]
+	path = .learnerly/context
+	url = file:///home/pratik/Documents/Elearning/learnerly-engineering-context
 [submodule ".agents/skills"]
 	path = .agents/skills
 	url = file:///home/pratik/Documents/Elearning/learnerly-engineering-skills
