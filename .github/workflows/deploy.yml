@@ -119,4 +119,9 @@ jobs:
             run_privileged systemctl daemon-reload
             run_privileged systemctl enable --now elearning-backend.service
             run_privileged systemctl restart elearning-backend.service
-            curl --fail --retry 10 --retry-delay 2 http://127.0.0.1:8000/health
+            if ! curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+            then
+              run_privileged systemctl status --no-pager -l elearning-backend.service || true
+              run_privileged journalctl -u elearning-backend.service -n 50 --no-pager || true
+              exit 1
+            fi
