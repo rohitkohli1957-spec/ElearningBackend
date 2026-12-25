@@ -60,7 +60,9 @@ jobs:
           envs: DEPLOY_PATH
           script_stop: true
           script: |
-            set -eu
+            set -e
+            DEPLOY_PATH="${DEPLOY_PATH:-/opt/elearning-backend}"
+            set -u
             if [ -z "$DEPLOY_PATH" ] || [ "${DEPLOY_PATH#/}" = "$DEPLOY_PATH" ]
             then
               echo "DEPLOY_PATH must be an absolute path" >&2
