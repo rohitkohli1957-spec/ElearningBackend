@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.database import connection
+from app.core.dependencies import current_user_id
 from app.repositories.assessment import quiz_for_lesson, submit_attempt
 from app.schemas.assessment import AssessmentResult, AssessmentSubmission, QuizResponse, QuizQuestionResponse
 
@@ -18,10 +19,8 @@ def get_quiz(lesson_id: str) -> QuizResponse:
 
 
 @router.post("/quizzes/{quiz_id}/attempts", response_model=AssessmentResult, status_code=201)
-def submit_quiz(quiz_id: str, submission: AssessmentSubmission, enrollment_id: str, x_learner_id: str | None = Header(default=None)) -> AssessmentResult:
-    if not x_learner_id:
-        raise HTTPException(status_code=401, detail="X-Learner-Id header is required")
+def submit_quiz(quiz_id: str, submission: AssessmentSubmission, enrollment_id: str, user_id: str = Depends(current_user_id)) -> AssessmentResult:
     with connection() as conn:
         with conn.cursor() as cursor:
-            attempt_id, submitted_at, score = submit_attempt(cursor, quiz_id, x_learner_id, enrollment_id, submission.answers)
+            attempt_id, submitted_at, score = submit_attempt(cursor, quiz_id, user_id, enrollment_id, submission.answers)
     return AssessmentResult(attempt_id=str(attempt_id), quiz_id=quiz_id, score=float(score), submitted_at=submitted_at.isoformat())
