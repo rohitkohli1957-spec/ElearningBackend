@@ -1,114 +1,105 @@
-from fastapi import FastAPI, HTTPException
+import os
+from contextlib import contextmanager
+from typing import Iterator
+
+import psycopg
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
-app = FastAPI(
-    title="Elearning API",
-    summary="Backend API for the Learnerly learning app.",
-    description="Course catalogue API. Interactive API docs are published at `/docs`.",
-    version="0.2.0",
-    openapi_url="/openapi.json",
-    docs_url="/docs",
-    redoc_url="/redoc",
-)
+app = FastAPI(title="Elearning API", summary="Backend API for the Learnerly learning app.", description="PostgreSQL-backed course catalogue API.", version="0.3.0", openapi_url="/openapi.json", docs_url="/docs", redoc_url="/redoc")
+
+
+def database_url() -> str:
+    value = os.getenv("DATABASE_URL")
+    if not value:
+        raise RuntimeError("DATABASE_URL must be configured")
+    return value
+
+
+@contextmanager
+def connection() -> Iterator[psycopg.Connection]:
+    with psycopg.connect(database_url()) as conn:
+        yield conn
 
 
 class Lesson(BaseModel):
     id: str
     title: str
-    video_id: str
+    video_id: str | None = None
     duration: str
     description: str = ""
+    content_type: str
+    is_preview: bool = False
 
 
 class Course(BaseModel):
     id: str = Field(description="Stable course identifier")
     title: str
     subtitle: str
+    description: str
     category: str
     level: str
-    color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    language: str
+    thumbnail_url: str
     lessons: list[Lesson]
-    attribution: str = ""
+    skills: list[str] = []
+    learning_outcomes: list[str] = []
 
 
-COURSES = [
-    Course(
-        id="ai",
-        title="Generative AI Foundations",
-        subtitle="Understand modern AI and where to use it.",
-        category="Artificial Intelligence",
-        level="Beginner",
-        color="#6853E8",
-        lessons=[
-            Lesson(id="ai-1", title="Welcome to the course", video_id="YOJBJtIdovU", duration="10 min", description="Sample video: Big Buck Bunny by the Blender Foundation, licensed under CC BY 3.0."),
-            Lesson(id="ai-2", title="Understanding the video player", video_id="YOJBJtIdovU", duration="8 min"),
-            Lesson(id="ai-3", title="Your learning checklist", video_id="YOJBJtIdovU", duration="6 min"),
-        ],
-        attribution="Big Buck Bunny © Blender Foundation, CC BY 3.0. www.bigbuckbunny.org",
-    ),
-    Course(
-        id="java",
-        title="Java & Microservices",
-        subtitle="Build reliable services and distributed systems.",
-        category="Software Development",
-        level="Intermediate",
-        color="#147D9B",
-        lessons=[
-            Lesson(id="java-1", title="Microservices introduction", video_id="YOJBJtIdovU", duration="12 min"),
-            Lesson(id="java-2", title="Service boundaries", video_id="YOJBJtIdovU", duration="15 min"),
-        ],
-    ),
-    Course(
-        id="aws",
-        title="AWS Cloud Essentials",
-        subtitle="Learn cloud concepts and architecture basics.",
-        category="Cloud & DevOps",
-        level="Beginner",
-        color="#E58A24",
-        lessons=[
-            Lesson(id="aws-1", title="Cloud computing basics", video_id="YOJBJtIdovU", duration="11 min"),
-            Lesson(id="aws-2", title="Building blocks of AWS", video_id="YOJBJtIdovU", duration="14 min"),
-        ],
-    ),
-    Course(
-        id="python",
-        title="Python for Data Work",
-        subtitle="Start working with data using Python.",
-        category="Data Science",
-        level="Beginner",
-        color="#16866C",
-        lessons=[
-            Lesson(id="py-1", title="Python learning starter", video_id="YOJBJtIdovU", duration="9 min"),
-            Lesson(id="py-2", title="Working with data", video_id="YOJBJtIdovU", duration="13 min"),
-        ],
-    ),
-]
+COURSE_QUERY = """
+SELECT c.course_id, c.title, c.subtitle, c.description, c.level, c.language,
+       c.thumbnail_url, COALESCE(MAX(cat.name), 'Uncategorized') AS category,
+       l.lesson_id, l.title, ci.youtube_video_id, ci.duration_seconds,
+       l.lesson_type, l.is_preview
+FROM catalog.published_courses c
+LEFT JOIN catalog.course_categories cc ON cc.course_id = c.course_id
+LEFT JOIN catalog.categories cat ON cat.category_id = cc.category_id
+LEFT JOIN authoring.course_drafts d ON d.draft_id = c.draft_id
+LEFT JOIN authoring.course_sections s ON s.draft_id = d.draft_id
+LEFT JOIN authoring.lessons l ON l.section_id = s.section_id
+LEFT JOIN authoring.content_items ci ON ci.lesson_id = l.lesson_id
+WHERE c.status = 'published'
+  AND (%s = '' OR c.title ILIKE '%%' || %s || '%%' OR c.description ILIKE '%%' || %s || '%%')
+  AND (%s = '' OR c.level = %s)
+GROUP BY c.course_id, c.title, c.subtitle, c.description, c.level, c.language,
+         c.thumbnail_url, l.lesson_id, l.title, ci.youtube_video_id,
+         ci.duration_seconds, l.lesson_type, l.is_preview, s.sort_order, l.sort_order
+ORDER BY c.published_at DESC, s.sort_order, l.sort_order
+"""
+
+
+def course_rows(cursor: psycopg.Cursor, query: str, params: tuple) -> list[Course]:
+    cursor.execute(query, params)
+    courses: dict[str, dict] = {}
+    for row in cursor.fetchall():
+        course_id, title, subtitle, description, level, language, thumbnail, category, lesson_id, lesson_title, video_id, duration_seconds, content_type, is_preview = row
+        course = courses.setdefault(str(course_id), {"id": str(course_id), "title": title, "subtitle": subtitle, "description": description, "category": category, "level": level, "language": language, "thumbnail_url": thumbnail, "lessons": [], "skills": [], "learning_outcomes": []})
+        if lesson_id is not None:
+            course["lessons"].append(Lesson(id=str(lesson_id), title=lesson_title, video_id=video_id, duration=f"{max(1, round((duration_seconds or 0) / 60))} min", content_type=content_type, is_preview=is_preview))
+    return [Course(**course) for course in courses.values()]
 
 
 @app.get("/health", tags=["System"], summary="Check API health")
 def health() -> dict[str, str]:
+    try:
+        with connection() as conn:
+            conn.execute("SELECT 1")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
     return {"status": "ok", "service": "elearning-backend", "version": app.version}
 
 
-@app.get(
-    "/api/v1/courses",
-    response_model=list[Course],
-    tags=["Courses"],
-    summary="List available courses with lessons",
-)
-def list_courses() -> list[Course]:
-    return COURSES
+@app.get("/api/v1/courses", response_model=list[Course], tags=["Courses"])
+def list_courses(query: str = Query(default="", max_length=160), level: str = Query(default="", max_length=32)) -> list[Course]:
+    with connection() as conn:
+        return course_rows(conn.cursor(), COURSE_QUERY, (query, query, query, level, level))
 
 
-@app.get(
-    "/api/v1/courses/{course_id}",
-    response_model=Course,
-    tags=["Courses"],
-    summary="Get a course by ID",
-    responses={404: {"description": "Course not found"}},
-)
+@app.get("/api/v1/courses/{course_id}", response_model=Course, tags=["Courses"])
 def get_course(course_id: str) -> Course:
-    for course in COURSES:
-        if course.id == course_id:
-            return course
-    raise HTTPException(status_code=404, detail="Course not found")
+    query = COURSE_QUERY.replace("WHERE c.status = 'published'", "WHERE c.status = 'published' AND c.course_id = %s")
+    with connection() as conn:
+        courses = course_rows(conn.cursor(), query, (course_id, "", "", "", "", ""))
+    if not courses:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return courses[0]

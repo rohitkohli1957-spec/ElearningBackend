@@ -36,3 +36,15 @@ The server needs SSH access, Python 3.11+, systemd, and sudo access for the depl
 If an SSH password has been shared in chat or another untrusted place, rotate it before adding a credential to GitHub Actions. Prefer a dedicated account with a newly generated SSH key over root password authentication.
 
 Deployment is triggered on pushes to `main` that change this project, or manually from the Actions tab.
+# PostgreSQL development setup
+
+The backend now requires PostgreSQL for course reads. Configure the connection before starting FastAPI:
+
+```bash
+export DATABASE_URL='postgresql://user:password@localhost:5432/learnerly'
+psql "$DATABASE_URL" -f migrations/001_initial.sql
+psql "$DATABASE_URL" -f migrations/002_seed_demo.sql
+uvicorn app.main:app --reload
+```
+
+The seed migration contains development-only users, courses, lessons, YouTube video IDs, enrollment, and progress. Never run it against production.
