@@ -69,6 +69,14 @@ jobs:
               echo "DEPLOY_PATH must be an absolute path" >&2
               exit 1
             fi
+            run_privileged() {
+              if [ "$(id -u)" -eq 0 ]
+              then
+                "$@"
+              else
+                sudo "$@"
+              fi
+            }
             echo "Creating deployment directory"
             mkdir -p "$DEPLOY_PATH"
             echo "Checking uploaded release archive"
@@ -82,15 +90,15 @@ jobs:
             echo "Checking Python virtual environment support"
             if ! python3 -c 'import venv, ensurepip' >/dev/null 2>&1
             then
-              sudo apt-get update
-              sudo apt-get install -y python3-venv
+              run_privileged apt-get update
+              run_privileged apt-get install -y python3-venv
             fi
             echo "Creating Python virtual environment"
             python3 -m venv "$DEPLOY_PATH/.venv"
             echo "Installing Python dependencies"
             "$DEPLOY_PATH/.venv/bin/pip" install --disable-pip-version-check -r "$DEPLOY_PATH/requirements.txt"
             echo "Writing systemd service"
-            sudo tee /etc/systemd/system/elearning-backend.service >/dev/null <<EOF
+            run_privileged tee /etc/systemd/system/elearning-backend.service >/dev/null <<EOF
             [Unit]
             Description=Elearning FastAPI Backend
             After=network.target
@@ -107,7 +115,7 @@ jobs:
             WantedBy=multi-user.target
             EOF
             echo "Restarting systemd service"
-            sudo systemctl daemon-reload
-            sudo systemctl enable --now elearning-backend.service
-            sudo systemctl restart elearning-backend.service
+            run_privileged systemctl daemon-reload
+            run_privileged systemctl enable --now elearning-backend.service
+            run_privileged systemctl restart elearning-backend.service
             curl --fail --retry 10 --retry-delay 2 http://127.0.0.1:8000/health
