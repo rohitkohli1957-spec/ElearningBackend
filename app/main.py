@@ -4,6 +4,7 @@ from app.routers.catalog import router as catalog_router
 from app.routers.assessment import router as assessment_router
 from app.routers.certification import router as certification_router
 from app.routers.learning import router as learning_router
+from app.routers.goals import router as goals_router
 from app.routers.system import router as system_router
 
 
@@ -14,6 +15,7 @@ def create_app() -> FastAPI:
     application.include_router(learning_router)
     application.include_router(assessment_router)
     application.include_router(certification_router)
+    application.include_router(goals_router)
     return application
 
 
