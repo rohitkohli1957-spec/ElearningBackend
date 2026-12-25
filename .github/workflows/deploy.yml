@@ -59,6 +59,7 @@ jobs:
           password: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           envs: DEPLOY_PATH
           script_stop: true
+          debug: true
           script: |
             set -e
             DEPLOY_PATH="${DEPLOY_PATH:-/opt/elearning-backend}"
