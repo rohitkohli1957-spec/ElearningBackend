@@ -1,3 +1,10 @@
+import sys
+from pathlib import Path
+
+# Ensure the repository package wins over any third-party package also named
+# ``app`` on CI runners.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from app.main import app
 from app.schemas.assessment import AssessmentSubmission
 from app.schemas.catalog import CourseResponse
