@@ -87,12 +87,9 @@ jobs:
             fi
             echo "Extracting release"
             tar -xzf /tmp/elearning-backend.tar.gz -C "$DEPLOY_PATH"
-            echo "Checking Python virtual environment support"
-            if ! python3 -c 'import venv, ensurepip' >/dev/null 2>&1
-            then
-              run_privileged apt-get update
-              run_privileged apt-get install -y python3.12-venv
-            fi
+            echo "Installing Python 3.12 virtual environment support"
+            run_privileged apt-get update
+            run_privileged apt-get install -y python3.12-venv
             echo "Creating Python virtual environment"
             python3 -m venv "$DEPLOY_PATH/.venv"
             echo "Installing Python dependencies"
