@@ -6,6 +6,7 @@ from app.routers.certification import router as certification_router
 from app.routers.community import router as community_router
 from app.routers.analytics import router as analytics_router
 from app.routers.recommendations import router as recommendations_router
+from app.routers.auth import router as auth_router
 from app.routers.learning import router as learning_router
 from app.routers.goals import router as goals_router
 from app.routers.system import router as system_router
@@ -22,6 +23,7 @@ def create_app() -> FastAPI:
     application.include_router(community_router)
     application.include_router(analytics_router)
     application.include_router(recommendations_router)
+    application.include_router(auth_router)
     return application
 
 
