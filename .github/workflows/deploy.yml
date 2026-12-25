@@ -61,10 +61,11 @@ jobs:
           script_stop: true
           script: |
             set -eu
-            case "$DEPLOY_PATH" in
-              /*) : ;;
-              *) echo "DEPLOY_PATH must be an absolute path" >&2; exit 1 ;;
-            esac
+            if [ -z "$DEPLOY_PATH" ] || [ "${DEPLOY_PATH#/}" = "$DEPLOY_PATH" ]
+            then
+              echo "DEPLOY_PATH must be an absolute path" >&2
+              exit 1
+            fi
             mkdir -p "$DEPLOY_PATH"
             tar -xzf /tmp/elearning-backend.tar.gz -C "$DEPLOY_PATH"
             python3 -m venv "$DEPLOY_PATH/.venv"
