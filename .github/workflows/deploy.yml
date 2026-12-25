@@ -62,7 +62,7 @@ jobs:
           script: |
             set -eu
             case "$DEPLOY_PATH" in
-              /*) ;;
+              /*) : ;;
               *) echo "DEPLOY_PATH must be an absolute path" >&2; exit 1 ;;
             esac
             mkdir -p "$DEPLOY_PATH"
