@@ -140,6 +140,7 @@ jobs:
             run_privileged systemctl enable --now elearning-backend.service
             run_privileged systemctl restart elearning-backend.service
             echo "Applying PostgreSQL migrations"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS public.schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
             for migration in "$DEPLOY_PATH"/migrations/*.sql
             do
               migration_name="$(basename "$migration")"
