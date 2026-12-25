@@ -4,6 +4,9 @@ from pathlib import Path
 # Ensure the repository package wins over any third-party package also named
 # ``app`` on CI runners.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+for module_name in list(sys.modules):
+    if module_name == "app" or module_name.startswith("app."):
+        del sys.modules[module_name]
 
 from app.main import app
 from app.schemas.assessment import AssessmentSubmission
