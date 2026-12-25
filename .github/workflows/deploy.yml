@@ -36,7 +36,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m compileall -q app
-          tar -czf /tmp/elearning-backend.tar.gz app requirements.txt
+          tar -czf elearning-backend.tar.gz app requirements.txt
 
       - name: Copy release archive to server
         uses: appleboy/scp-action@v0.1.7
@@ -45,7 +45,7 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           password: ${{ secrets.DEPLOY_SSH_PASSWORD }}
-          source: /tmp/elearning-backend.tar.gz
+          source: elearning-backend.tar.gz
           target: /tmp/
 
       - name: Install release and restart service
