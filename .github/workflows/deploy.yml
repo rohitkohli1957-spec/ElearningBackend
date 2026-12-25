@@ -63,7 +63,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           password: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           envs: DEPLOY_PATH,DATABASE_URL,JWT_SECRET_KEY
-          debug: true
+          debug: false
           script: |
             set -e
             set -x
@@ -110,7 +110,7 @@ jobs:
             run_privileged chmod 0600 "$DEPLOY_PATH/.env"
             echo "Installing Python 3.12 virtual environment support"
             run_privileged apt-get update
-            run_privileged apt-get install -y python3.12-venv
+            run_privileged apt-get install -y python3.12-venv postgresql-client
             echo "Creating Python virtual environment"
             python3 -m venv "$DEPLOY_PATH/.venv"
             echo "Installing Python dependencies"
