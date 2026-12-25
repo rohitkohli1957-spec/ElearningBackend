@@ -1,5 +1,3 @@
-from fastapi.routing import APIRoute
-
 from app.main import app
 from app.schemas.assessment import AssessmentSubmission
 from app.schemas.catalog import CourseResponse
@@ -9,7 +7,9 @@ from app.schemas.learning import ProgressUpdateRequest
 
 
 def route_paths() -> set[str]:
-    return {route.path for route in app.routes if isinstance(route, APIRoute)}
+    # Validate the public contract without depending on FastAPI's internal
+    # route-class identity, which can vary across supported FastAPI releases.
+    return {route.path for route in app.routes if getattr(route, "path", None)}
 
 
 def test_learner_api_routes_are_registered() -> None:
