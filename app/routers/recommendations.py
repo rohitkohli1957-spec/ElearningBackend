@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends
 
 from app.core.database import connection
+from app.core.dependencies import current_user_id
 from app.repositories.recommendations import learner_recommendations, related_courses
 
 router = APIRouter(prefix="/api/v1", tags=["Recommendations"])
@@ -13,8 +14,6 @@ def get_related_courses(course_id: str) -> list[str]:
 
 
 @router.get("/me/recommendations", response_model=list[str])
-def get_recommendations(x_learner_id: str | None = Header(default=None)) -> list[str]:
-    if not x_learner_id:
-        raise HTTPException(status_code=401, detail="X-Learner-Id header is required")
+def get_recommendations(user_id: str = Depends(current_user_id)) -> list[str]:
     with connection() as conn:
-        return learner_recommendations(conn.cursor(), x_learner_id)
+        return learner_recommendations(conn.cursor(), user_id)

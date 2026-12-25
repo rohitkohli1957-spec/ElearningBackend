@@ -1,16 +1,11 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.database import connection
+from app.core.dependencies import current_user_id
 from app.repositories.goals import create_goal, goal_courses, list_career_paths, list_goals
 from app.schemas.goals import CareerPathResponse, GoalRequest, GoalResponse
 
 router = APIRouter(prefix="/api/v1", tags=["Goals"])
-
-
-def learner_id(value: str | None) -> str:
-    if not value:
-        raise HTTPException(status_code=401, detail="X-Learner-Id header is required")
-    return value
 
 
 def goal_response(row: tuple) -> GoalResponse:
@@ -18,23 +13,23 @@ def goal_response(row: tuple) -> GoalResponse:
 
 
 @router.get("/me/goals", response_model=list[GoalResponse])
-def get_goals(x_learner_id: str | None = Header(default=None)) -> list[GoalResponse]:
+def get_goals(user_id: str = Depends(current_user_id)) -> list[GoalResponse]:
     with connection() as conn:
         with conn.cursor() as cursor:
-            return [goal_response(row) for row in list_goals(cursor, learner_id(x_learner_id))]
+            return [goal_response(row) for row in list_goals(cursor, user_id)]
 
 
 @router.post("/me/goals", response_model=GoalResponse, status_code=201)
-def add_goal(goal: GoalRequest, x_learner_id: str | None = Header(default=None)) -> GoalResponse:
+def add_goal(goal: GoalRequest, user_id: str = Depends(current_user_id)) -> GoalResponse:
     with connection() as conn:
         with conn.cursor() as cursor:
-            return goal_response(create_goal(cursor, learner_id(x_learner_id), goal))
+            return goal_response(create_goal(cursor, user_id, goal))
 
 
 @router.get("/me/goals/{goal_id}/courses", response_model=list[str])
-def get_goal_courses(goal_id: str, x_learner_id: str | None = Header(default=None)) -> list[str]:
+def get_goal_courses(goal_id: str, user_id: str = Depends(current_user_id)) -> list[str]:
     with connection() as conn:
-        courses = goal_courses(conn.cursor(), learner_id(x_learner_id), goal_id)
+        courses = goal_courses(conn.cursor(), user_id, goal_id)
     if courses is None:
         raise HTTPException(status_code=404, detail="Goal not found")
     return courses
