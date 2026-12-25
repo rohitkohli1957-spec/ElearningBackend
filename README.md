@@ -31,7 +31,7 @@ The workflow in `.github/workflows/deploy.yml` builds the app, packages it, then
 - `DEPLOY_HOST` — set to `169.58.48.37`
 - `DEPLOY_PATH` — absolute app directory, such as `/opt/elearning-backend`
 
-The server needs SSH access, Python 3.11+, systemd, and sudo access for the deploy account. The workflow installs the app into a virtual environment and creates/restarts `elearning-backend.service` listening on port 8000. Allow inbound TCP 8000 in the server firewall/security group to make the API and Swagger UI public. Swagger will be at <http://169.58.48.37:8000/docs> after deployment. For production, put a reverse proxy with TLS in front of it.
+The server needs SSH access, Python 3.11+, systemd, and sudo access for the deploy account. On Ubuntu with Python 3.12, the workflow installs `python3.12-venv` before creating the app's virtual environment. It creates/restarts `elearning-backend.service` listening on port 8000. Allow inbound TCP 8000 in the server firewall/security group to make the API and Swagger UI public. Swagger will be at <http://169.58.48.37:8000/docs> after deployment. For production, put a reverse proxy with TLS in front of it.
 
 If an SSH password has been shared in chat or another untrusted place, rotate it before adding a credential to GitHub Actions. Prefer a dedicated account with a newly generated SSH key over root password authentication.
 
