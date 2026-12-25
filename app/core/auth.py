@@ -1,7 +1,7 @@
 import hashlib
 import os
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import jwt
 from pwdlib import PasswordHash
@@ -28,7 +28,7 @@ def verify_password(value: str, hashed: str) -> bool:
 
 
 def access_token(user_id: str, roles: list[str]) -> str:
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     return jwt.encode({"sub": user_id, "roles": roles, "type": "access", "iat": now, "exp": now + timedelta(minutes=15)}, secret_key(), algorithm=ALGORITHM)
 
 
@@ -36,7 +36,7 @@ def create_refresh_token(user_id: str) -> str:
     raw = secrets.token_urlsafe(48)
     digest = hashlib.sha256(raw.encode()).hexdigest()
     with connection() as conn:
-        conn.execute("INSERT INTO identity.refresh_sessions (user_id, token_hash, expires_at) VALUES (%s, %s, %s)", (user_id, digest, datetime.now(UTC) + timedelta(days=30)))
+        conn.execute("INSERT INTO identity.refresh_sessions (user_id, token_hash, expires_at) VALUES (%s, %s, %s)", (user_id, digest, datetime.now(timezone.utc) + timedelta(days=30)))
     return raw
 
 
