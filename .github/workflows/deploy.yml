@@ -6,6 +6,8 @@ on:
     paths:
       - "app/**"
       - "requirements.txt"
+      - "migrations/**"
+      - "tests/**"
       - "README.md"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
@@ -36,7 +38,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m compileall -q app
-          tar -czf elearning-backend.tar.gz app requirements.txt
+          pytest -q
+          tar -czf elearning-backend.tar.gz app migrations tests requirements.txt README.md
 
       - name: Copy release archive to server
         uses: appleboy/scp-action@v0.1.7
@@ -52,12 +55,14 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           password: ${{ secrets.DEPLOY_SSH_PASSWORD }}
-          envs: DEPLOY_PATH
+          envs: DEPLOY_PATH,DATABASE_URL,JWT_SECRET_KEY
           debug: true
           script: |
             set -e
@@ -91,6 +96,18 @@ jobs:
             fi
             echo "Extracting release"
             tar -xzf /tmp/elearning-backend.tar.gz -C "$DEPLOY_PATH"
+            if [ -z "${DATABASE_URL:-}" ] || [ -z "${JWT_SECRET_KEY:-}" ]
+            then
+              echo "DATABASE_URL and JWT_SECRET_KEY GitHub secrets are required" >&2
+              exit 1
+            fi
+            echo "Writing protected environment file"
+            run_privileged install -d -m 0750 "$(dirname "$DEPLOY_PATH/.env")"
+            run_privileged tee "$DEPLOY_PATH/.env" >/dev/null <<EOF
+            DATABASE_URL=$DATABASE_URL
+            JWT_SECRET_KEY=$JWT_SECRET_KEY
+            EOF
+            run_privileged chmod 0600 "$DEPLOY_PATH/.env"
             echo "Installing Python 3.12 virtual environment support"
             run_privileged apt-get update
             run_privileged apt-get install -y python3.12-venv
@@ -108,6 +125,7 @@ jobs:
             Type=simple
             User=${{ secrets.DEPLOY_USER }}
             WorkingDirectory=$DEPLOY_PATH
+            EnvironmentFile=$DEPLOY_PATH/.env
             ExecStart=$DEPLOY_PATH/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
             Restart=on-failure
             RestartSec=5
@@ -119,6 +137,19 @@ jobs:
             run_privileged systemctl daemon-reload
             run_privileged systemctl enable --now elearning-backend.service
             run_privileged systemctl restart elearning-backend.service
+            echo "Applying PostgreSQL migrations"
+            for migration in "$DEPLOY_PATH"/migrations/*.sql
+            do
+              migration_name="$(basename "$migration")"
+              already_applied="$(psql "$DATABASE_URL" -Atc "SELECT 1 FROM public.schema_migrations WHERE filename = '$migration_name' LIMIT 1")"
+              if [ "$already_applied" = "1" ]
+              then
+                echo "Skipping applied migration $migration_name"
+                continue
+              fi
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.schema_migrations (filename) VALUES ('$migration_name')"
+            done
             if ! curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
             then
               run_privileged systemctl status --no-pager -l elearning-backend.service || true
