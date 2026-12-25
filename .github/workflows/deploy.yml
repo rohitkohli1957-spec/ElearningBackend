@@ -33,12 +33,14 @@ jobs:
 
       - name: Build release archive
         shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m compileall -q app
-          pytest -q
+          python -m pytest -q
           tar -czf elearning-backend.tar.gz app migrations tests requirements.txt README.md
 
       - name: Copy release archive to server
