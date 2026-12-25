@@ -65,10 +65,14 @@ jobs:
             set -x
             DEPLOY_PATH="${DEPLOY_PATH:-/opt/elearning-backend}"
             set -u
-            if [ -z "$DEPLOY_PATH" ] || [ "${DEPLOY_PATH#/}" = "$DEPLOY_PATH" ]
+            if [ -z "$DEPLOY_PATH" ]
             then
-              echo "DEPLOY_PATH must be an absolute path" >&2
+              echo "DEPLOY_PATH must not be empty" >&2
               exit 1
+            fi
+            if [ "${DEPLOY_PATH#/}" = "$DEPLOY_PATH" ]
+            then
+              DEPLOY_PATH="/$DEPLOY_PATH"
             fi
             run_privileged() {
               if [ "$(id -u)" -eq 0 ]
