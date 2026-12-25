@@ -91,7 +91,7 @@ jobs:
             if ! python3 -c 'import venv, ensurepip' >/dev/null 2>&1
             then
               run_privileged apt-get update
-              run_privileged apt-get install -y python3-venv
+              run_privileged apt-get install -y python3.12-venv
             fi
             echo "Creating Python virtual environment"
             python3 -m venv "$DEPLOY_PATH/.venv"
