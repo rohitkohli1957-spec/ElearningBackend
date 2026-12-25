@@ -1,0 +1,1 @@
+"""Elearning backend application package."""

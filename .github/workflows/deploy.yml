@@ -1,0 +1,91 @@
+name: Deploy Elearning Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "requirements.txt"
+      - "README.md"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elearning-backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m compileall -q app
+          tar -czf /tmp/elearning-backend.tar.gz app requirements.txt
+
+      - name: Copy release archive to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          password: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          source: /tmp/elearning-backend.tar.gz
+          target: /tmp/
+
+      - name: Install release and restart service
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          password: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          envs: DEPLOY_PATH
+          script_stop: true
+          script: |
+            set -eu
+            case "$DEPLOY_PATH" in
+              /*) ;;
+              *) echo "DEPLOY_PATH must be an absolute path" >&2; exit 1 ;;
+            esac
+            mkdir -p "$DEPLOY_PATH"
+            tar -xzf /tmp/elearning-backend.tar.gz -C "$DEPLOY_PATH"
+            python3 -m venv "$DEPLOY_PATH/.venv"
+            "$DEPLOY_PATH/.venv/bin/pip" install --disable-pip-version-check -r "$DEPLOY_PATH/requirements.txt"
+            sudo tee /etc/systemd/system/elearning-backend.service >/dev/null <<EOF
+            [Unit]
+            Description=Elearning FastAPI Backend
+            After=network.target
+
+            [Service]
+            Type=simple
+            User=${{ secrets.DEPLOY_USER }}
+            WorkingDirectory=$DEPLOY_PATH
+            ExecStart=$DEPLOY_PATH/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+            Restart=on-failure
+            RestartSec=5
+
+            [Install]
+            WantedBy=multi-user.target
+            EOF
+            sudo systemctl daemon-reload
+            sudo systemctl enable --now elearning-backend.service
+            sudo systemctl restart elearning-backend.service
+            curl --fail --retry 10 --retry-delay 2 http://127.0.0.1:8000/health
