@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.core.database import connection
+from app.core.dependencies import current_user_id
 from app.repositories.catalog import get_course
 from app.repositories.learning import create_enrollment, find_enrollment, find_learner_enrollment, find_published_course, has_course_access, lesson_belongs_to_course, list_enrollments, progress_event_exists, recalculate_course_progress, upsert_lesson_progress
 from app.schemas.catalog import CourseResponse
@@ -9,15 +10,9 @@ from app.schemas.learning import EnrollmentResponse, ProgressUpdateRequest
 router = APIRouter(tags=["Enrollment", "Learning"])
 
 
-def learner_id(value: str | None) -> str:
-    if not value:
-        raise HTTPException(status_code=401, detail="X-Learner-Id header is required")
-    return value
-
-
 @router.post("/api/v1/courses/{course_id}/enroll", response_model=EnrollmentResponse, status_code=201)
-def enroll(course_id: str, x_learner_id: str | None = Header(default=None), idempotency_key: str | None = Header(default=None)) -> EnrollmentResponse:
-    learner = learner_id(x_learner_id)
+def enroll(course_id: str, user_id: str = Depends(current_user_id), idempotency_key: str | None = Header(default=None)) -> EnrollmentResponse:
+    learner = user_id
     with connection() as conn:
         with conn.cursor() as cursor:
             if not find_published_course(cursor, course_id):
@@ -30,16 +25,16 @@ def enroll(course_id: str, x_learner_id: str | None = Header(default=None), idem
 
 
 @router.get("/api/v1/me/enrollments", response_model=list[EnrollmentResponse])
-def my_enrollments(x_learner_id: str | None = Header(default=None)) -> list[EnrollmentResponse]:
-    learner = learner_id(x_learner_id)
+def my_enrollments(user_id: str = Depends(current_user_id)) -> list[EnrollmentResponse]:
+    learner = user_id
     with connection() as conn:
         with conn.cursor() as cursor:
             return [EnrollmentResponse(enrollment_id=str(r[0]), course_id=str(r[1]), status=r[2], enrolled_at=r[3].isoformat(), progress_percent=float(r[4])) for r in list_enrollments(cursor, learner)]
 
 
 @router.get("/api/v1/courses/{course_id}/content", response_model=CourseResponse)
-def course_content(course_id: str, x_learner_id: str | None = Header(default=None)) -> CourseResponse:
-    learner = learner_id(x_learner_id)
+def course_content(course_id: str, user_id: str = Depends(current_user_id)) -> CourseResponse:
+    learner = user_id
     with connection() as conn:
         with conn.cursor() as cursor:
             if not has_course_access(cursor, learner, course_id):
@@ -51,8 +46,8 @@ def course_content(course_id: str, x_learner_id: str | None = Header(default=Non
 
 
 @router.put("/api/v1/me/enrollments/{enrollment_id}/lessons/{lesson_id}/progress")
-def update_progress(enrollment_id: str, lesson_id: str, update: ProgressUpdateRequest, x_learner_id: str | None = Header(default=None)) -> dict[str, object]:
-    learner = learner_id(x_learner_id)
+def update_progress(enrollment_id: str, lesson_id: str, update: ProgressUpdateRequest, user_id: str = Depends(current_user_id)) -> dict[str, object]:
+    learner = user_id
     with connection() as conn:
         with conn.cursor() as cursor:
             enrollment = find_learner_enrollment(cursor, enrollment_id, learner)
