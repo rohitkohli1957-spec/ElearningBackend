@@ -1,0 +1,13 @@
+name: Validate skill mapping
+on:
+  push:
+    paths: ['AGENTS.md', '.agents/**', '.gitmodules']
+  pull_request:
+    paths: ['AGENTS.md', '.agents/**', '.gitmodules']
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - run: test -f .agents/skills/software-architect/SKILL.md && test -f .agents/skills/postgresql/SKILL.md && test -f .agents/skills/python-fastapi/SKILL.md
