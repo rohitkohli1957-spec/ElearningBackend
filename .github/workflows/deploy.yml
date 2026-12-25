@@ -66,10 +66,21 @@ jobs:
               echo "DEPLOY_PATH must be an absolute path" >&2
               exit 1
             fi
+            echo "Creating deployment directory"
             mkdir -p "$DEPLOY_PATH"
+            echo "Checking uploaded release archive"
+            if [ ! -f /tmp/elearning-backend.tar.gz ]
+            then
+              echo "Release archive was not found at /tmp/elearning-backend.tar.gz" >&2
+              exit 1
+            fi
+            echo "Extracting release"
             tar -xzf /tmp/elearning-backend.tar.gz -C "$DEPLOY_PATH"
+            echo "Creating Python virtual environment"
             python3 -m venv "$DEPLOY_PATH/.venv"
+            echo "Installing Python dependencies"
             "$DEPLOY_PATH/.venv/bin/pip" install --disable-pip-version-check -r "$DEPLOY_PATH/requirements.txt"
+            echo "Writing systemd service"
             sudo tee /etc/systemd/system/elearning-backend.service >/dev/null <<EOF
             [Unit]
             Description=Elearning FastAPI Backend
@@ -86,6 +97,7 @@ jobs:
             [Install]
             WantedBy=multi-user.target
             EOF
+            echo "Restarting systemd service"
             sudo systemctl daemon-reload
             sudo systemctl enable --now elearning-backend.service
             sudo systemctl restart elearning-backend.service
