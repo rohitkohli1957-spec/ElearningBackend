@@ -1,6 +1,6 @@
 import psycopg
 
-from app.schemas.catalog import CourseResponse, LessonResponse
+from app.schemas.catalog import CategoryResponse, CourseResponse, LessonResponse
 
 COURSE_QUERY = """
 SELECT c.course_id, c.title, c.subtitle, c.description, c.level, c.language,
@@ -23,9 +23,22 @@ ORDER BY c.published_at DESC, s.sort_order, l.sort_order
 """
 
 
-def list_courses(cursor: psycopg.Cursor, query: str = "", level: str = "") -> list[CourseResponse]:
-    cursor.execute(COURSE_QUERY, (query, query, query, level, level))
+def list_courses(cursor: psycopg.Cursor, query: str = "", level: str = "", sort: str = "recent") -> list[CourseResponse]:
+    order = "c.published_at DESC" if sort == "recent" else "COUNT(DISTINCT e.enrollment_id) DESC, c.published_at DESC"
+    sql = COURSE_QUERY.replace("ORDER BY c.published_at DESC", f"ORDER BY {order}")
+    if sort == "trending":
+        sql = sql.replace("LEFT JOIN catalog.course_categories", "LEFT JOIN enrollment.enrollments e ON e.course_id = c.course_id\nLEFT JOIN catalog.course_categories")
+    cursor.execute(sql, (query, query, query, level, level))
     return _map_courses(cursor.fetchall())
+
+
+def list_categories(cursor: psycopg.Cursor) -> list[CategoryResponse]:
+    cursor.execute("""SELECT c.category_id, c.name, COUNT(DISTINCT cc.course_id)
+                     FROM catalog.categories c
+                     LEFT JOIN catalog.course_categories cc ON cc.category_id = c.category_id
+                     LEFT JOIN catalog.published_courses pc ON pc.course_id = cc.course_id AND pc.status = 'published'
+                     GROUP BY c.category_id, c.name ORDER BY COUNT(DISTINCT cc.course_id) DESC, c.name""")
+    return [CategoryResponse(id=str(row[0]), name=row[1], course_count=row[2]) for row in cursor.fetchall()]
 
 
 def get_course(cursor: psycopg.Cursor, course_id: str) -> CourseResponse | None:

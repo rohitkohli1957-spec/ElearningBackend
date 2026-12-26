@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers.catalog import router as catalog_router
+from app.routers.catalog import category_router, router as catalog_router
 from app.routers.assessment import router as assessment_router
 from app.routers.certification import router as certification_router
 from app.routers.community import router as community_router
@@ -16,6 +16,7 @@ def create_app() -> FastAPI:
     application = FastAPI(title="Elearning API", summary="Backend API for the Learnerly learning app.", description="PostgreSQL-backed course catalogue API.", version="0.3.0")
     application.include_router(system_router)
     application.include_router(catalog_router)
+    application.include_router(category_router)
     application.include_router(learning_router)
     application.include_router(assessment_router)
     application.include_router(certification_router)

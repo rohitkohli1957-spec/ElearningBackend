@@ -23,3 +23,9 @@ class CourseResponse(BaseModel):
     lessons: list[LessonResponse]
     skills: list[str] = []
     learning_outcomes: list[str] = []
+
+
+class CategoryResponse(BaseModel):
+    id: str
+    name: str
+    course_count: int = 0
