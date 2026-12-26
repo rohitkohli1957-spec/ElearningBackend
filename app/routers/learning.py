@@ -29,7 +29,7 @@ def my_enrollments(user_id: str = Depends(current_user_id)) -> list[EnrollmentRe
     learner = user_id
     with connection() as conn:
         with conn.cursor() as cursor:
-            return [EnrollmentResponse(enrollment_id=str(r[0]), course_id=str(r[1]), status=r[2], enrolled_at=r[3].isoformat(), progress_percent=float(r[4])) for r in list_enrollments(cursor, learner)]
+            return [EnrollmentResponse(enrollment_id=str(r[0]), course_id=str(r[1]), status=r[2], enrolled_at=r[3].isoformat(), progress_percent=float(r[4]), completed_lessons=int(r[5]), total_lessons=int(r[6]), current_lesson_id=str(r[7]) if r[7] else None) for r in list_enrollments(cursor, learner)]
 
 
 @router.get("/api/v1/courses/{course_id}/content", response_model=CourseResponse)

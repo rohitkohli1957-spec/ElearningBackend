@@ -15,7 +15,7 @@ from app.schemas.assessment import AssessmentSubmission
 from app.schemas.catalog import CourseResponse
 from app.schemas.community import ReviewRequest
 from app.schemas.goals import GoalRequest
-from app.schemas.learning import ProgressUpdateRequest
+from app.schemas.learning import EnrollmentResponse, ProgressUpdateRequest
 
 
 def route_paths() -> set[str]:
@@ -43,6 +43,22 @@ def test_progress_schema_rejects_invalid_percentage() -> None:
     except ValueError:
         return
     raise AssertionError("Progress percentage above 100 must be rejected")
+
+
+def test_enrollment_response_contains_progress_resume_fields() -> None:
+    enrollment = EnrollmentResponse(
+        enrollment_id="enrollment-id",
+        course_id="course-id",
+        status="active",
+        enrolled_at="2026-12-26T00:00:00+00:00",
+        progress_percent=40,
+        completed_lessons=2,
+        total_lessons=5,
+        current_lesson_id="lesson-id",
+    )
+    assert enrollment.completed_lessons == 2
+    assert enrollment.total_lessons == 5
+    assert enrollment.current_lesson_id == "lesson-id"
 
 
 def test_review_schema_rejects_invalid_rating() -> None:

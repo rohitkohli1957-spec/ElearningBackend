@@ -7,6 +7,9 @@ class EnrollmentResponse(BaseModel):
     status: str
     enrolled_at: str
     progress_percent: float = 0
+    completed_lessons: int = 0
+    total_lessons: int = 0
+    current_lesson_id: str | None = None
 
 
 class ProgressUpdateRequest(BaseModel):

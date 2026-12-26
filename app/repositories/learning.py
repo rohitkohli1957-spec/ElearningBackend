@@ -22,7 +22,25 @@ def create_enrollment(cursor: psycopg.Cursor, learner_id: str, course_id: str, p
 
 
 def list_enrollments(cursor: psycopg.Cursor, learner_id: str) -> list[tuple]:
-    cursor.execute("SELECT e.enrollment_id, e.course_id, e.status, e.enrolled_at, COALESCE(cp.percent_complete, 0) FROM enrollment.enrollments e LEFT JOIN learning.course_progress cp ON cp.enrollment_id = e.enrollment_id WHERE e.learner_id = %s ORDER BY e.enrolled_at DESC", (learner_id,))
+    cursor.execute("""SELECT e.enrollment_id, e.course_id, e.status, e.enrolled_at,
+        COALESCE(cp.percent_complete, 0), COALESCE(cp.completed_lessons, 0),
+        COALESCE(cp.total_required_lessons, 0), next_lesson.lesson_id
+      FROM enrollment.enrollments e
+      LEFT JOIN learning.course_progress cp ON cp.enrollment_id = e.enrollment_id
+      LEFT JOIN LATERAL (
+        SELECT l.lesson_id
+        FROM authoring.lessons l
+        JOIN authoring.course_sections s ON s.section_id = l.section_id
+        JOIN authoring.course_drafts d ON d.draft_id = s.draft_id
+        JOIN catalog.published_courses c ON c.draft_id = d.draft_id
+        LEFT JOIN learning.lesson_progress lp
+          ON lp.enrollment_id = e.enrollment_id AND lp.lesson_id = l.lesson_id
+        WHERE c.course_id = e.course_id AND l.is_required
+          AND COALESCE(lp.is_complete, false) = false
+        ORDER BY s.sort_order, l.sort_order
+        LIMIT 1
+      ) next_lesson ON true
+      WHERE e.learner_id = %s ORDER BY e.enrolled_at DESC""", (learner_id,))
     return cursor.fetchall()
 
 
